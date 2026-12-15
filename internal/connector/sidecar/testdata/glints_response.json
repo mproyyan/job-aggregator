@@ -1,0 +1,170 @@
+{
+  "ok": true,
+  "class": "ok",
+  "tier": 3,
+  "data": [
+    {
+      "id": "482d0c1f-23b4-4288-afa3-47edb82878af",
+      "title": "Golang  Backend",
+      "companyName": "Entrepreneur Trust Digital | Entrust Digital",
+      "companyLogo": "7a4549d0b1fda5ddd5d6df4240c95522.png",
+      "location": "Setiabudi",
+      "parentCity": "Jakarta Selatan",
+      "country": "Indonesia",
+      "workArrangement": "ONSITE",
+      "type": "CONTRACT",
+      "salaries": [
+        {
+          "CurrencyCode": "IDR",
+          "__typename": "JobSalary",
+          "id": "d651c3c9-71de-4cfe-af55-7a6b7d342100",
+          "maxAmount": 10000000,
+          "minAmount": 7000000,
+          "salaryMode": "MONTH",
+          "salaryType": "BASIC"
+        }
+      ],
+      "skills": null,
+      "createdAt": "2026-12-14T14:57:53.896583Z",
+      "updatedAt": "2026-12-14T14:58:04.791149Z"
+    },
+    {
+      "id": "b607feb2-dcb2-4bb4-bbbd-f0d20d90dcc1",
+      "title": "Backend Developer",
+      "companyName": "PT Sigma Global Teknologi",
+      "companyLogo": "3aba5816b8ecfbb79a395592af581035.png",
+      "location": "Setiabudi",
+      "parentCity": "Jakarta Selatan",
+      "country": "Indonesia",
+      "workArrangement": "ONSITE",
+      "type": "CONTRACT",
+      "salaries": null,
+      "skills": null,
+      "createdAt": "2026-10-23T02:37:06.083473Z",
+      "updatedAt": "2026-12-12T18:12:10.523Z"
+    },
+    {
+      "id": "f7c5b42c-cb28-468a-9483-4f9d2bad151f",
+      "title": "BACKEND DEVELOPER",
+      "companyName": "Cranium.id",
+      "companyLogo": "fab5e703ee4084bb7ea41783424a86fb.jpg",
+      "location": "Gambir",
+      "parentCity": "Jakarta Pusat",
+      "country": "Indonesia",
+      "workArrangement": "ONSITE",
+      "type": "FULL_TIME",
+      "salaries": [
+        {
+          "CurrencyCode": "IDR",
+          "__typename": "JobSalary",
+          "id": "b1de88a4-2ddb-4713-88c0-357445094a5a",
+          "maxAmount": 7500000,
+          "minAmount": 6500000,
+          "salaryMode": "MONTH",
+          "salaryType": "BASIC"
+        }
+      ],
+      "skills": [
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "bf843486-c0f1-41df-acbd-def770051fd3",
+            "name": "PHP"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "cad0dee5-571a-4a34-ac35-233898f8e41a",
+            "name": "MongoDB"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "1031669b-a066-44d3-a752-b2fde1ed6785",
+            "name": "Node.js"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "b6dd1192-9078-4078-8f58-dd6ba144a592",
+            "name": "Laravel"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "3aaa83db-9dfd-42bb-895e-a93443846ce8",
+            "name": "Java"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "41bbe321-a5bd-4127-bdc8-a8081d838f48",
+            "name": "PostgreSQL"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "79446c9d-5169-44ae-8251-6b29215c93b4",
+            "name": "Python"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "19f6f9a6-70ca-41be-b6f8-7b8be96e9ea2",
+            "name": "MySQL"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "d040db1f-f915-4676-936f-58032ecb5a5a",
+            "name": "C++"
+          }
+        },
+        {
+          "__typename": "Skill",
+          "mustHave": true,
+          "skill": {
+            "__typename": "SkillDetail",
+            "id": "b5c80091-ed53-459c-84cd-e8f2da7bf768",
+            "name": "Microsoft SQL Server"
+          }
+        }
+      ],
+      "createdAt": "2026-09-18T10:40:19.184Z",
+      "updatedAt": "2026-12-09T01:29:03.424095Z"
+    }
+  ],
+  "ms": 4392,
+  "truncated": "showing 26 of 30 items (cap 20000 chars); use fields/maxChars to shape output; use get_result with more (CLI: api-anything result 45baefca-39b4-474f-9ca0-be99197eddf5), or fields/maxChars to reshape the kept answer; no site request",
+  "resultId": "45baefca-39b4-474f-9ca0-be99197eddf5",
+  "more": {
+    "resultId": "45baefca-39b4-474f-9ca0-be99197eddf5",
+    "offset": 26
+  }
+}

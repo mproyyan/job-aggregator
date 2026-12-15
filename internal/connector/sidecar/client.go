@@ -141,7 +141,12 @@ func (c *Client) Call(ctx context.Context, site, op string, args map[string]any)
 	if args == nil {
 		args = map[string]any{}
 	}
-	payload, err := json.Marshal(map[string]any{"args": args})
+	payload, err := json.Marshal(map[string]any{
+		"args": args,
+		"view": map[string]any{
+			"maxChars": 200000,
+		},
+	})
 	if err != nil {
 		return nil, fmt.Errorf("marshal sidecar call args: %w", err)
 	}

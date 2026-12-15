@@ -1,0 +1,80 @@
+{
+  "ok": true,
+  "class": "ok",
+  "tier": 2,
+  "hasMore": true,
+  "nextPage": 2,
+  "data": [
+    {
+      "id": "96332630",
+      "title": "IT BACKEND DEVELOPER",
+      "companyName": "PT Pelangi Indodata",
+      "advertiserName": "PT. Pelangi Indodata",
+      "companyLogo": "https://bx-branding-gateway.cloud.seek.com.au/cb6f8738-105b-449e-a7d0-880f2825aac2.2/jdpLogo",
+      "locations": [
+        {
+          "countryCode": "ID",
+          "label": "Cikarang Selatan, Jawa Barat",
+          "seoHierarchy": [
+            { "contextualName": "Cikarang Selatan Jawa Barat" },
+            { "contextualName": "Jawa Barat" }
+          ]
+        }
+      ],
+      "workTypes": ["Full time"],
+      "workArrangements": {
+        "data": [{ "id": "1", "label": { "text": "Kantor" } }]
+      },
+      "salaryLabel": "Rp\u00a05.400.000 – Rp\u00a07.000.000 per month",
+      "listingDate": "2026-12-08T10:03:17.000Z",
+      "teaser": "Mengembangkan dan menjaga solusi backend melalui API, database, debugging, serta pemeliharaan program.",
+      "roleId": "backend-developer",
+      "bulletPoints": []
+    },
+    {
+      "id": "96402126",
+      "title": "Software Engineer, Backend",
+      "companyName": "Transportation Solutions Indonesia",
+      "advertiserName": "PT Solusi Transportasi Indonesia",
+      "locations": [
+        {
+          "countryCode": "ID",
+          "label": "Jakarta Raya",
+          "seoHierarchy": [{ "contextualName": "Jakarta Raya" }]
+        }
+      ],
+      "workTypes": ["Full time"],
+      "workArrangements": {
+        "data": [{ "id": "2", "label": { "text": "Hibrid" } }]
+      },
+      "salaryLabel": "",
+      "listingDate": "2026-12-10T03:26:22.000Z",
+      "teaser": "As a Backend Software Developer, you will develop scalable software applications using Go.",
+      "roleId": "backend-engineer",
+      "bulletPoints": []
+    },
+    {
+      "id": "95944415",
+      "title": "Backend Developer (Project)",
+      "companyName": "Kimia Farma",
+      "advertiserName": "PT. KIMIA FARMA (PERSERO) TBK.",
+      "companyLogo": "https://bx-branding-gateway.cloud.seek.com.au/8b9083b3-05a0-477f-9b45-0d205bf277a3.1/jdpLogo",
+      "locations": [
+        {
+          "countryCode": "ID",
+          "label": "Jakarta Raya",
+          "seoHierarchy": [{ "contextualName": "Jakarta Raya" }]
+        }
+      ],
+      "workTypes": ["Kontrak/Temporer"],
+      "workArrangements": {
+        "data": [{ "id": "1", "label": { "text": "Kantor" } }]
+      },
+      "salaryLabel": "",
+      "listingDate": "2026-11-17T06:29:27.000Z",
+      "teaser": "Senior Backend Developer untuk HR/payroll.",
+      "roleId": "backend-developer",
+      "bulletPoints": ["THR, BPJS Kes", "Laptop"]
+    }
+  ]
+}
