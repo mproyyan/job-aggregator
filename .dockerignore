@@ -1,0 +1,14 @@
+.git
+.agents
+.env
+.env.*
+!.env.example
+sidecar
+specs
+job-aggregator-plan.md
+skills-lock.json
+bin
+tmp
+*.test
+coverage.out
+.DS_Store
