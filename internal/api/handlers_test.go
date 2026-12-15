@@ -106,7 +106,16 @@ func TestHandleListJobsAndValidation(t *testing.T) {
 			},
 		},
 		batchSources: []sqlc.ListJobSourcesByCanonicalIDsRow{
-			{CanonicalJobID: jobID, Source: domain.PortalDealls, ApplyUrl: "https://dealls.com/loker/1", IsActive: true, LastSeenAt: now},
+			{
+				ID:             uuid.New(),
+				CanonicalJobID: jobID,
+				Source:         domain.PortalDealls,
+				SourceJobID:    "dealls-123",
+				ApplyUrl:       "https://dealls.com/loker/1",
+				IsActive:       true,
+				FirstSeenAt:    now,
+				LastSeenAt:     now,
+			},
 		},
 	}
 
@@ -132,6 +141,10 @@ func TestHandleListJobsAndValidation(t *testing.T) {
 	}
 	if len(resp.Data) != 1 || len(resp.Data[0].Sources) != 1 || resp.Meta.Total != 1 {
 		t.Errorf("unexpected response: %+v", resp)
+	}
+	src := resp.Data[0].Sources[0]
+	if src.ID == uuid.Nil || src.SourceJobID != "dealls-123" || src.FirstSeenAt.IsZero() {
+		t.Errorf("expected full JobSourceLink fields, got %+v", src)
 	}
 
 	badReq := httptest.NewRequest(http.MethodGet, "/api/jobs?min_salary=abc", nil)

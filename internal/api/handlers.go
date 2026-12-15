@@ -187,9 +187,13 @@ func (s *Server) handleListJobs(c echo.Context) error {
 		}
 		for _, sr := range sourceRows {
 			sourcesByJob[sr.CanonicalJobID] = append(sourcesByJob[sr.CanonicalJobID], domain.JobSourceLink{
+				ID:                 sr.ID,
+				CanonicalJobID:     sr.CanonicalJobID,
 				Source:             sr.Source,
+				SourceJobID:        sr.SourceJobID,
 				ApplyURL:           sr.ApplyUrl,
 				IsActive:           sr.IsActive,
+				FirstSeenAt:        sr.FirstSeenAt,
 				LastSeenAt:         sr.LastSeenAt,
 				ApplicationEndDate: sr.ApplicationEndDate,
 			})
