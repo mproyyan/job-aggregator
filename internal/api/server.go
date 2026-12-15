@@ -80,6 +80,7 @@ func NewServer(
 	}
 
 	e.GET("/healthz", s.handleHealthz)
+	e.GET("/openapi.yaml", s.handleOpenAPISpec)
 	e.GET("/api/jobs", s.handleListJobs)
 	e.GET("/api/jobs/:id", s.handleGetJob)
 	e.GET("/api/health/crawlers", s.handleCrawlerHealth)

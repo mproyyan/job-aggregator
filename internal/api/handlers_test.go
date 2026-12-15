@@ -226,4 +226,17 @@ func TestHandleGetJobHealthAndTrigger(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("healthz down status = %d, want 503", rec.Code)
 	}
+
+	// OpenAPI YAML spec -> 200
+	rec = httptest.NewRecorder()
+	srv.Echo.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/openapi.yaml", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("openapi.yaml status = %d, want 200", rec.Code)
+	}
+	if !strings.Contains(rec.Header().Get("Content-Type"), "application/yaml") {
+		t.Errorf("openapi.yaml Content-Type = %q, want application/yaml", rec.Header().Get("Content-Type"))
+	}
+	if !strings.Contains(rec.Body.String(), "openapi: 3.0.3") {
+		t.Errorf("expected openapi: 3.0.3 in /openapi.yaml body")
+	}
 }

@@ -1,0 +1,631 @@
+openapi: 3.0.3
+info:
+  title: Job Aggregator API
+  version: 1.0.0
+  license:
+    name: MIT
+  description: |
+    REST API for the Indonesia Tech/IT Job Portal Aggregator.
+
+    Collects, normalizes, and deduplicates job listings from **Dealls**, **Kalibrr**,
+    **Glints**, and **JobStreet** into canonical job listings with linked portal apply URLs.
+
+    CORS is enabled for browser-based frontends.
+servers:
+  - url: http://localhost:8080
+    description: Local Go backend (Docker Compose or local server)
+security:
+  - {}
+tags:
+  - name: Jobs
+    description: Search, filter, and inspect deduplicated canonical job listings
+  - name: Health
+    description: Service readiness and per-portal crawler telemetry
+  - name: Crawlers
+    description: On-demand crawl triggers
+paths:
+  /healthz:
+    get:
+      tags:
+        - Health
+      summary: Service and database health check
+      description: Pings PostgreSQL with a 3-second timeout and reports service readiness.
+      operationId: getHealthz
+      responses:
+        "200":
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthzOkResponse"
+        "503":
+          description: Database is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthzErrorResponse"
+
+  /api/jobs:
+    get:
+      tags:
+        - Jobs
+      summary: Search and filter canonical job listings
+      description: |
+        Returns paginated, deduplicated canonical job listings matching optional full-text
+        search and structured filters. Each item includes a `description` snippet truncated
+        to 400 runes and active portal `sources` with direct `apply_url` links.
+
+        Results are ordered by full-text relevance rank (when `q` is provided), then
+        `published_at DESC NULLS LAST`, `created_at DESC`, and `id`.
+      operationId: listJobs
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Full-text search query (PostgreSQL `websearch_to_tsquery` syntax, e.g. `golang backend` or `"data engineer"`)
+          schema:
+            type: string
+          example: golang backend
+        - name: city
+          in: query
+          required: false
+          description: City filter (normalized automatically, e.g. `South Jakarta` or `Jakarta Selatan`, or partial match)
+          schema:
+            type: string
+          example: Jakarta Selatan
+        - name: work_mode
+          in: query
+          required: false
+          description: Workplace arrangement filter
+          schema:
+            $ref: "#/components/schemas/WorkMode"
+        - name: employment_type
+          in: query
+          required: false
+          description: Employment contract type filter
+          schema:
+            $ref: "#/components/schemas/EmploymentType"
+        - name: min_salary
+          in: query
+          required: false
+          description: Minimum monthly salary filter (in IDR; matches listings where `COALESCE(salary_max, salary_min, 0) >= min_salary`)
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+          example: 10000000
+        - name: source
+          in: query
+          required: false
+          description: Filter jobs that have an active listing on a specific portal
+          schema:
+            $ref: "#/components/schemas/Portal"
+        - name: days
+          in: query
+          required: false
+          description: Filter jobs published (or created) within the last N days
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+          example: 7
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          description: Page size (capped at 100)
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated list of canonical jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListJobsResponse"
+        "400":
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: "invalid work_mode: expected remote, hybrid, onsite, or unknown"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/jobs/{id}:
+    get:
+      tags:
+        - Jobs
+      summary: Get canonical job details
+      description: |
+        Returns the full canonical job listing (including complete `description`) and all
+        linked portal `sources` (including inactive/historical sources ordered active-first).
+      operationId: getJobById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Canonical job UUID
+          schema:
+            type: string
+            format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        "200":
+          description: Canonical job details with all portal source links
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CanonicalJob"
+        "400":
+          description: Invalid UUID format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: invalid job id
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: job not found
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/health/crawlers:
+    get:
+      tags:
+        - Health
+      summary: Get crawler health and sidecar status
+      description: |
+        Returns 24-hour crawl metrics for every supported portal (`dealls`, `kalibrr`,
+        `glints`, `jobstreet`) along with live `api-anything` sidecar health status.
+      operationId: getCrawlerHealth
+      responses:
+        "200":
+          description: Sidecar health and per-portal 24h telemetry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CrawlerHealthResponse"
+        "500":
+          description: Failed to query crawler health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/crawls/trigger:
+    post:
+      tags:
+        - Crawlers
+      summary: Trigger an on-demand crawl seed
+      description: |
+        Enqueues River `seed_portal` jobs for one portal or all 4 portals. If the request
+        body is omitted or `portal` is empty, defaults to `"all"`.
+      operationId: triggerCrawl
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriggerCrawlRequest"
+      responses:
+        "202":
+          description: Crawl seed jobs queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriggerCrawlResponse"
+        "400":
+          description: Invalid request body or unknown portal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: "invalid portal: expected dealls, kalibrr, glints, jobstreet, or all"
+        "500":
+          description: Failed to enqueue crawl seed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Crawl scheduler unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /openapi.yaml:
+    get:
+      tags:
+        - Health
+      summary: Download OpenAPI 3.0.3 specification
+      description: Serves this OpenAPI 3.0.3 YAML document for frontend codegen and API explorers.
+      operationId: getOpenAPISpec
+      responses:
+        "200":
+          description: OpenAPI YAML specification
+          content:
+            application/yaml:
+              schema:
+                type: string
+
+components:
+  schemas:
+    Portal:
+      type: string
+      enum:
+        - dealls
+        - kalibrr
+        - glints
+        - jobstreet
+      example: dealls
+
+    WorkMode:
+      type: string
+      enum:
+        - remote
+        - hybrid
+        - onsite
+        - unknown
+      example: hybrid
+
+    EmploymentType:
+      type: string
+      enum:
+        - full_time
+        - part_time
+        - contract
+        - internship
+        - freelance
+        - unknown
+      example: full_time
+
+    CrawlStatus:
+      type: string
+      enum:
+        - ok
+        - rate
+        - blocked
+        - drift
+        - error
+        - never
+      example: ok
+
+    JobSourceLink:
+      type: object
+      required:
+        - source
+        - apply_url
+        - is_active
+        - last_seen_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        canonical_job_id:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        source:
+          $ref: "#/components/schemas/Portal"
+        source_job_id:
+          type: string
+          example: 68de3d354f0be30012b9c5eb
+        apply_url:
+          type: string
+          format: uri
+          example: https://dealls.com/loker/backend-developer-golang-4~tog-indonesia
+        is_active:
+          type: boolean
+          example: true
+        first_seen_at:
+          type: string
+          format: date-time
+          example: "2026-12-15T06:00:00Z"
+        last_seen_at:
+          type: string
+          format: date-time
+          example: "2026-12-15T07:04:41Z"
+        application_end_date:
+          type: string
+          format: date-time
+          example: "2027-02-12T18:30:00Z"
+
+    CanonicalJob:
+      type: object
+      required:
+        - id
+        - title
+        - company_name
+        - country
+        - work_mode
+        - employment_type
+        - salary_currency
+        - skills
+        - is_active
+        - created_at
+        - updated_at
+        - sources
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        title:
+          type: string
+          example: Senior Backend Engineer (Golang)
+        company_name:
+          type: string
+          example: PT TOG Indonesia
+        company_logo_url:
+          type: string
+          format: uri
+          example: https://cdn.sejutacita.id/logo.jpg
+        city:
+          type: string
+          example: Jakarta Pusat
+        country:
+          type: string
+          example: Indonesia
+        work_mode:
+          $ref: "#/components/schemas/WorkMode"
+        employment_type:
+          $ref: "#/components/schemas/EmploymentType"
+        salary_min:
+          type: integer
+          format: int64
+          example: 12000000
+        salary_max:
+          type: integer
+          format: int64
+          example: 18000000
+        salary_currency:
+          type: string
+          example: IDR
+        description:
+          type: string
+          description: Truncated to 400 runes in `GET /api/jobs`; full plain text in `GET /api/jobs/{id}`
+          example: Build scalable Go APIs and PostgreSQL services.
+        skills:
+          type: array
+          items:
+            type: string
+          example:
+            - Golang
+            - PostgreSQL
+            - Docker
+        published_at:
+          type: string
+          format: date-time
+          example: "2026-12-14T08:30:00Z"
+        application_end_date:
+          type: string
+          format: date-time
+          example: "2027-02-12T18:30:00Z"
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-15T06:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-15T07:00:00Z"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobSourceLink"
+
+    PaginationMeta:
+      type: object
+      required:
+        - page
+        - limit
+        - total
+        - total_pages
+      properties:
+        page:
+          type: integer
+          format: int32
+          example: 1
+        limit:
+          type: integer
+          format: int32
+          example: 20
+        total:
+          type: integer
+          format: int64
+          example: 142
+        total_pages:
+          type: integer
+          format: int32
+          example: 8
+
+    ListJobsResponse:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CanonicalJob"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    SidecarStatus:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+          example: true
+        version:
+          type: string
+          example: 0.7.0
+        error:
+          type: string
+          example: connection refused
+
+    CrawlerHealth:
+      type: object
+      required:
+        - portal
+        - total_runs_24h
+        - ok_runs_24h
+        - success_rate_24h
+        - last_status
+        - last_tier
+        - heal_count_24h
+        - drift_count_24h
+        - rate_limit_count_24h
+        - last_duration_ms
+      properties:
+        portal:
+          $ref: "#/components/schemas/Portal"
+        total_runs_24h:
+          type: integer
+          format: int64
+          example: 14
+        ok_runs_24h:
+          type: integer
+          format: int64
+          example: 14
+        success_rate_24h:
+          type: number
+          format: double
+          description: Percentage from 0 to 100
+          example: 100
+        last_status:
+          $ref: "#/components/schemas/CrawlStatus"
+        last_tier:
+          type: integer
+          format: int32
+          example: 1
+        heal_count_24h:
+          type: integer
+          format: int64
+          example: 0
+        drift_count_24h:
+          type: integer
+          format: int64
+          example: 0
+        rate_limit_count_24h:
+          type: integer
+          format: int64
+          example: 0
+        last_duration_ms:
+          type: integer
+          format: int32
+          example: 412
+        last_run_at:
+          type: string
+          format: date-time
+          example: "2026-12-15T07:05:00Z"
+
+    CrawlerHealthResponse:
+      type: object
+      required:
+        - sidecar
+        - portals
+      properties:
+        sidecar:
+          $ref: "#/components/schemas/SidecarStatus"
+        portals:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrawlerHealth"
+
+    TriggerCrawlRequest:
+      type: object
+      properties:
+        portal:
+          type: string
+          enum:
+            - dealls
+            - kalibrr
+            - glints
+            - jobstreet
+            - all
+          default: all
+          example: all
+
+    TriggerCrawlResponse:
+      type: object
+      required:
+        - status
+        - portals
+      properties:
+        status:
+          type: string
+          example: queued
+        portals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Portal"
+
+    HealthzOkResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+
+    HealthzErrorResponse:
+      type: object
+      required:
+        - status
+        - error
+      properties:
+        status:
+          type: string
+          example: error
+        error:
+          type: string
+          example: database unavailable
+
+    ErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: invalid job id

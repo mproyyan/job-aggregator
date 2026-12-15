@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/labstack/echo/v4"
 
+	apispec "github.com/mproyyan/job-aggregator/api"
 	"github.com/mproyyan/job-aggregator/internal/db/sqlc"
 	"github.com/mproyyan/job-aggregator/internal/domain"
 	"github.com/mproyyan/job-aggregator/internal/normalizer"
@@ -68,6 +69,10 @@ func (s *Server) handleHealthz(c echo.Context) error {
 		}
 	}
 	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) handleOpenAPISpec(c echo.Context) error {
+	return c.Blob(http.StatusOK, "application/yaml; charset=utf-8", apispec.OpenAPISpec)
 }
 
 func (s *Server) handleListJobs(c echo.Context) error {
