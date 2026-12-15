@@ -1,0 +1,96 @@
+{
+  "name": "glints",
+  "baseUrl": "https://glints.com",
+  "operations": [
+    {
+      "name": "searchJobs",
+      "description": "Search Glints Indonesia job listings by keyword",
+      "request": {
+        "method": "POST",
+        "url": "https://glints.com/api/v2-alc/graphql?op=searchJobsV3",
+        "headers": {
+          "accept": "*/*",
+          "accept-language": "id",
+          "content-type": "application/json",
+          "origin": "https://glints.com",
+          "priority": "u=1, i",
+          "referer": "https://glints.com/id/opportunities/jobs/explore?keyword={keyword}&country=ID&locationName=All+Cities%2FProvinces",
+          "sec-ch-ua": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+          "sec-ch-ua-mobile": "?0",
+          "sec-ch-ua-platform": "\"macOS\"",
+          "sec-fetch-dest": "empty",
+          "sec-fetch-mode": "cors",
+          "sec-fetch-site": "same-origin",
+          "traceparent": "00-b8345309936b967529054b84e6405587-aba44d35140fcec1-01",
+          "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+          "x-glints-country-code": "ID"
+        },
+        "body": "{\"operationName\":\"searchJobsV3\",\"variables\":{\"data\":{\"SearchTerm\":\"{keyword}\",\"CountryCode\":\"ID\",\"includeExternalJobs\":true,\"pageSize\":30,\"page\":1}},\"query\":\"query searchJobsV3($data: JobSearchConditionInput!) {\\n  searchJobsV3(data: $data) {\\n    jobsInPage {\\n      id\\n      title\\n      workArrangementOption\\n      status\\n      createdAt\\n      updatedAt\\n      isHot\\n      isApplied\\n      shouldShowSalary\\n      educationLevel\\n      type\\n      fraudReportFlag\\n      company {\\n        ...CompanyFields\\n        __typename\\n      }\\n      citySubDivision {\\n        id\\n        name\\n        __typename\\n      }\\n      city {\\n        ...CityFields\\n        __typename\\n      }\\n      country {\\n        ...CountryFields\\n        __typename\\n      }\\n      salaries {\\n        ...SalaryFields\\n        __typename\\n      }\\n      location {\\n        ...LocationFields\\n        __typename\\n      }\\n      minYearsOfExperience\\n      maxYearsOfExperience\\n      source\\n      jobSource\\n      type\\n      hierarchicalJobCategory {\\n        id\\n        level\\n        name\\n        children {\\n          name\\n          level\\n          id\\n          __typename\\n        }\\n        parents {\\n          id\\n          level\\n          name\\n          __typename\\n        }\\n        __typename\\n      }\\n      skills {\\n        skill {\\n          id\\n          name\\n          __typename\\n        }\\n        mustHave\\n        __typename\\n      }\\n      traceInfo\\n      __typename\\n    }\\n    expInfo\\n    hasMore\\n    __typename\\n  }\\n}\\n\\nfragment CompanyFields on Company {\\n  id\\n  name\\n  brandName\\n  logo\\n  status\\n  isVIP\\n  IndustryId\\n  industry {\\n    id\\n    name\\n    __typename\\n  }\\n  verificationTier {\\n    type\\n    userName\\n    __typename\\n  }\\n  __typename\\n}\\n\\nfragment CityFields on City {\\n  id\\n  name\\n  __typename\\n}\\n\\nfragment CountryFields on Country {\\n  code\\n  name\\n  __typename\\n}\\n\\nfragment SalaryFields on JobSalary {\\n  id\\n  salaryType\\n  salaryMode\\n  maxAmount\\n  minAmount\\n  CurrencyCode\\n  __typename\\n}\\n\\nfragment LocationFields on HierarchicalLocation {\\n  id\\n  name\\n  administrativeLevelName\\n  formattedName\\n  level\\n  slug\\n  latitude\\n  longitude\\n  parents {\\n    id\\n    name\\n    administrativeLevelName\\n    formattedName\\n    level\\n    slug\\n    CountryCode: countryCode\\n    parents {\\n      level\\n      formattedName\\n      slug\\n      __typename\\n    }\\n    __typename\\n  }\\n  __typename\\n}\"}"
+      },
+      "slots": [
+        {
+          "param": "keyword",
+          "at": [
+            "body",
+            "json:/variables/data/SearchTerm"
+          ]
+        },
+        {
+          "param": "keyword",
+          "at": [
+            "header:referer"
+          ],
+          "template": "https://glints.com/id/opportunities/jobs/explore?keyword={keyword}&country=ID&locationName=All+Cities%2FProvinces"
+        }
+      ],
+      "volatile": [],
+      "trigger": {
+        "url": "https://glints.com/id/opportunities/jobs/explore?keyword={keyword}&country=ID&locationName=All+Cities%2FProvinces"
+      },
+      "match": {
+        "method": "POST",
+        "host": "glints.com",
+        "path": "/api/v2-alc/graphql",
+        "operationName": "searchJobsV3"
+      },
+      "response": {
+        "format": "json",
+        "contentType": "application/json; charset=utf-8",
+        "extract": "data.searchJobsV3.jobsInPage",
+        "pick": [
+          "id",
+          "title",
+          "companyName=company.name",
+          "companyLogo=company.logo",
+          "location=location.formattedName",
+          "parentCity=location.parents[0].formattedName",
+          "country=country.name",
+          "workArrangement=workArrangementOption",
+          "type",
+          "salaries",
+          "skills",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "params": [
+        {
+          "name": "keyword",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "readOnly": true,
+      "minTier": 3,
+      "learnedLoggedIn": false,
+      "checks": [
+        {
+          "args": {
+            "keyword": "software engineer"
+          },
+          "expect": "result"
+        }
+      ]
+    }
+  ]
+}

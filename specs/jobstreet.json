@@ -1,0 +1,102 @@
+{
+  "name": "jobstreet",
+  "baseUrl": "https://id.jobstreet.com",
+  "operations": [
+    {
+      "name": "searchJobs",
+      "description": "Search JobStreet Indonesia job listings by keyword and page",
+      "request": {
+        "method": "GET",
+        "url": "https://id.jobstreet.com/id/%7Bkeyword%7D-jobs?page=%7Bpage%7D",
+        "headers": {
+          "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+          "accept-language": "en-US,en;q=0.9",
+          "priority": "u=0, i",
+          "sec-ch-ua": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+          "sec-ch-ua-mobile": "?0",
+          "sec-ch-ua-platform": "\"macOS\"",
+          "sec-fetch-dest": "document",
+          "sec-fetch-mode": "navigate",
+          "sec-fetch-site": "none",
+          "sec-fetch-user": "?1",
+          "upgrade-insecure-requests": "1",
+          "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+        }
+      },
+      "slots": [
+        {
+          "param": "page",
+          "at": [
+            "query:page"
+          ]
+        },
+        {
+          "param": "keyword",
+          "at": [
+            "path:1"
+          ],
+          "template": "{keyword}-jobs"
+        }
+      ],
+      "volatile": [],
+      "trigger": {
+        "url": "https://id.jobstreet.com/id/{keyword}-jobs?page={page}"
+      },
+      "match": {
+        "method": "GET",
+        "host": "id.jobstreet.com",
+        "path": "/id/*"
+      },
+      "response": {
+        "format": "embedded",
+        "contentType": "text/html; charset=utf-8",
+        "extract": "results.results.jobs",
+        "pick": [
+          "id",
+          "title",
+          "companyName",
+          "advertiserName=advertiser.description",
+          "companyLogo=branding.serpLogoUrl",
+          "locations",
+          "workTypes",
+          "workArrangements",
+          "salaryLabel",
+          "listingDate",
+          "teaser",
+          "roleId",
+          "bulletPoints"
+        ],
+        "embedded": {
+          "regex": "window\\.SEEK_REDUX_DATA\\s*=\\s*([[{])"
+        }
+      },
+      "params": [
+        {
+          "name": "keyword",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "page",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "readOnly": true,
+      "minTier": 1,
+      "learnedLoggedIn": false,
+      "checks": [
+        {
+          "args": {
+            "keyword": "software-engineer",
+            "page": "2"
+          },
+          "expect": "result"
+        }
+      ],
+      "paging": {
+        "param": "page"
+      }
+    }
+  ]
+}
