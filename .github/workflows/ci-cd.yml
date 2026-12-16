@@ -114,7 +114,6 @@ jobs:
             specs/ "${SSH_USER}@${SSH_HOST}:~/app/specs/"
 
       - name: Log in to GHCR on DOM Cloud (if private package)
-        if: secrets.GHCR_PULL_TOKEN != ''
         env:
           SSH_HOST: ${{ secrets.DOMCLOUD_HOST }}
           SSH_USER: ${{ secrets.DOMCLOUD_USER }}
@@ -122,6 +121,10 @@ jobs:
           GHCR_PULL_USER: ${{ github.actor }}
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
+          if [ -z "${GHCR_PULL_TOKEN:-}" ]; then
+            echo "GHCR_PULL_TOKEN not set; skipping docker login (assuming public GHCR packages)."
+            exit 0
+          fi
           PORT="${SSH_PORT:-22}"
           printf '%s' "$GHCR_PULL_TOKEN" | ssh -i ~/.ssh/domcloud_deploy -p "$PORT" "${SSH_USER}@${SSH_HOST}" \
             "export XDG_RUNTIME_DIR=\"\${XDG_RUNTIME_DIR:-/run/user/\$(id -u)}\"; export PATH=\"\$HOME/bin:\$HOME/.local/bin:/usr/local/bin:\$PATH\"; [ -z \"\${DOCKER_HOST:-}\" ] && [ -S \"\${XDG_RUNTIME_DIR}/docker.sock\" ] && export DOCKER_HOST=\"unix://\${XDG_RUNTIME_DIR}/docker.sock\"; docker login ghcr.io -u '${GHCR_PULL_USER}' --password-stdin"
