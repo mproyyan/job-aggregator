@@ -240,3 +240,79 @@ func TestHandleGetJobHealthAndTrigger(t *testing.T) {
 		t.Errorf("expected openapi: 3.0.3 in /openapi.yaml body")
 	}
 }
+
+func TestTriggerCrawlAPIKeyAndCORS(t *testing.T) {
+	seeder := &mockSeeder{}
+	srv := NewServer(
+		&mockJobStore{},
+		mockPinger{},
+		nil,
+		seeder,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		WithAllowedOrigins([]string{"https://loker.example.com"}),
+		WithCrawlTriggerAPIKey("secret-trigger-key"),
+	)
+
+	// Missing API key -> 401
+	req := httptest.NewRequest(http.MethodPost, "/api/crawls/trigger", strings.NewReader(`{"portal":"dealls"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.Echo.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("missing key status = %d, want 401", rec.Code)
+	}
+
+	// Wrong API key -> 401
+	req = httptest.NewRequest(http.MethodPost, "/api/crawls/trigger", strings.NewReader(`{"portal":"dealls"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-API-Key", "wrong-key")
+	rec = httptest.NewRecorder()
+	srv.Echo.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong key status = %d, want 401", rec.Code)
+	}
+
+	// Valid X-API-Key -> 202
+	req = httptest.NewRequest(http.MethodPost, "/api/crawls/trigger", strings.NewReader(`{"portal":"dealls"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-API-Key", "secret-trigger-key")
+	rec = httptest.NewRecorder()
+	srv.Echo.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("valid X-API-Key status = %d, want 202: %s", rec.Code, rec.Body.String())
+	}
+
+	// Valid Authorization: Bearer -> 202
+	req = httptest.NewRequest(http.MethodPost, "/api/crawls/trigger", strings.NewReader(`{"portal":"kalibrr"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer secret-trigger-key")
+	rec = httptest.NewRecorder()
+	srv.Echo.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("valid Bearer status = %d, want 202: %s", rec.Code, rec.Body.String())
+	}
+	if !slices.Equal(seeder.portals, []string{domain.PortalDealls, domain.PortalKalibrr}) {
+		t.Errorf("seeded portals = %v, want [dealls kalibrr]", seeder.portals)
+	}
+
+	// Public GET routes still work without API key and emit CORS header for allowed origin
+	req = httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Header.Set("Origin", "https://loker.example.com")
+	rec = httptest.NewRecorder()
+	srv.Echo.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("healthz status = %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://loker.example.com" {
+		t.Errorf("Access-Control-Allow-Origin = %q, want https://loker.example.com", got)
+	}
+
+	// Disallowed origin does not receive Access-Control-Allow-Origin
+	req = httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Header.Set("Origin", "https://evil.example.com")
+	rec = httptest.NewRecorder()
+	srv.Echo.ServeHTTP(rec, req)
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("unexpected Access-Control-Allow-Origin for disallowed origin: %q", got)
+	}
+}

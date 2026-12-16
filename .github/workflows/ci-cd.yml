@@ -1,0 +1,189 @@
+name: Backend CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Vet & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run tests with race detector
+        run: go test -race ./...
+
+  deploy:
+    name: Build Images & Deploy to DOM Cloud
+    needs: ci
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io
+      BACKEND_IMAGE: ghcr.io/mproyyan/job-aggregator
+      SIDECAR_IMAGE: ghcr.io/mproyyan/job-aggregator-sidecar
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push go-backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ env.BACKEND_IMAGE }}:main
+          cache-from: type=gha,scope=go-backend
+          cache-to: type=gha,mode=max,scope=go-backend
+
+      - name: Build and push api-anything-sidecar image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./sidecar
+          file: ./sidecar/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.SIDECAR_IMAGE }}:${{ github.sha }}
+            ${{ env.SIDECAR_IMAGE }}:main
+          cache-from: type=gha,scope=sidecar
+          cache-to: type=gha,mode=max,scope=sidecar
+
+      - name: Configure SSH for DOM Cloud
+        env:
+          SSH_KEY: ${{ secrets.DOMCLOUD_SSH_KEY }}
+          SSH_HOST: ${{ secrets.DOMCLOUD_HOST }}
+          SSH_PORT: ${{ secrets.DOMCLOUD_PORT }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/domcloud_deploy
+          chmod 600 ~/.ssh/domcloud_deploy
+          PORT="${SSH_PORT:-22}"
+          ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Sync compose.prod.yaml and specs to DOM Cloud
+        env:
+          SSH_HOST: ${{ secrets.DOMCLOUD_HOST }}
+          SSH_USER: ${{ secrets.DOMCLOUD_USER }}
+          SSH_PORT: ${{ secrets.DOMCLOUD_PORT }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/domcloud_deploy -p "$PORT" "${SSH_USER}@${SSH_HOST}" "mkdir -p ~/app/specs"
+          rsync -avz -e "ssh -i ~/.ssh/domcloud_deploy -p $PORT" \
+            compose.prod.yaml "${SSH_USER}@${SSH_HOST}:~/app/compose.prod.yaml"
+          rsync -avz --delete -e "ssh -i ~/.ssh/domcloud_deploy -p $PORT" \
+            specs/ "${SSH_USER}@${SSH_HOST}:~/app/specs/"
+
+      - name: Log in to GHCR on DOM Cloud (if private package)
+        if: secrets.GHCR_PULL_TOKEN != ''
+        env:
+          SSH_HOST: ${{ secrets.DOMCLOUD_HOST }}
+          SSH_USER: ${{ secrets.DOMCLOUD_USER }}
+          SSH_PORT: ${{ secrets.DOMCLOUD_PORT }}
+          GHCR_PULL_USER: ${{ github.actor }}
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          printf '%s' "$GHCR_PULL_TOKEN" | ssh -i ~/.ssh/domcloud_deploy -p "$PORT" "${SSH_USER}@${SSH_HOST}" \
+            "export XDG_RUNTIME_DIR=\"\${XDG_RUNTIME_DIR:-/run/user/\$(id -u)}\"; export PATH=\"\$HOME/bin:\$HOME/.local/bin:/usr/local/bin:\$PATH\"; [ -z \"\${DOCKER_HOST:-}\" ] && [ -S \"\${XDG_RUNTIME_DIR}/docker.sock\" ] && export DOCKER_HOST=\"unix://\${XDG_RUNTIME_DIR}/docker.sock\"; docker login ghcr.io -u '${GHCR_PULL_USER}' --password-stdin"
+
+      - name: Pull images and restart stack on DOM Cloud
+        env:
+          SSH_HOST: ${{ secrets.DOMCLOUD_HOST }}
+          SSH_USER: ${{ secrets.DOMCLOUD_USER }}
+          SSH_PORT: ${{ secrets.DOMCLOUD_PORT }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/domcloud_deploy -p "$PORT" "${SSH_USER}@${SSH_HOST}" \
+            "IMAGE_TAG='${IMAGE_TAG}' bash -s" <<'EOF'
+          set -euo pipefail
+
+          # Ensure rootless Docker daemon environment is available in non-interactive SSH
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+          export PATH="$HOME/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
+          if [ -z "${DOCKER_HOST:-}" ] && [ -S "${XDG_RUNTIME_DIR}/docker.sock" ]; then
+            export DOCKER_HOST="unix://${XDG_RUNTIME_DIR}/docker.sock"
+          fi
+
+          cd ~/app
+          if [ ! -f .env ]; then
+            echo "ERROR: ~/app/.env not found on DOM Cloud. Create it before deploying." >&2
+            exit 1
+          fi
+
+          export IMAGE_TAG
+          docker compose -f compose.prod.yaml pull
+          docker compose -f compose.prod.yaml up -d --remove-orphans
+          docker image prune -f
+
+          # Local loopback readiness check
+          BACKEND_PORT=$(grep -E '^BACKEND_HOST_PORT=' .env | tail -n1 | cut -d= -f2- | tr -d '[:space:]' || true)
+          BACKEND_PORT="${BACKEND_PORT:-18080}"
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:${BACKEND_PORT}/healthz" >/dev/null 2>&1; then
+              echo "Backend is healthy on 127.0.0.1:${BACKEND_PORT}"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "ERROR: Backend failed local /healthz check on port ${BACKEND_PORT}" >&2
+          docker compose -f compose.prod.yaml logs --tail=50 go-backend
+          exit 1
+          EOF
+
+      - name: Public HTTPS health check
+        if: vars.API_DOMAIN != ''
+        env:
+          API_DOMAIN: ${{ vars.API_DOMAIN }}
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS "https://${API_DOMAIN}/healthz"; then
+              echo ""
+              echo "Public endpoint https://${API_DOMAIN}/healthz is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "ERROR: Public health check failed for https://${API_DOMAIN}/healthz" >&2
+          exit 1

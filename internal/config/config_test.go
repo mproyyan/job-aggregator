@@ -7,9 +7,12 @@ import (
 
 func TestLoadDefaults(t *testing.T) {
 	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("PORT", "")
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("SIDECAR_URL", "")
 	t.Setenv("SIDECAR_TOKEN", "")
+	t.Setenv("ALLOWED_ORIGINS", "")
+	t.Setenv("CRAWL_TRIGGER_API_KEY", "")
 	t.Setenv("SEED_KEYWORDS", "")
 	t.Setenv("ENABLE_STARTUP_SEED", "")
 	t.Setenv("MAX_PAGES_PER_SEED", "")
@@ -76,5 +79,28 @@ func TestLoadOverridesAndValidation(t *testing.T) {
 	t.Setenv("WATERMARK_THRESHOLD", "1.5")
 	if _, err := Load(); err == nil {
 		t.Errorf("expected error for invalid WATERMARK_THRESHOLD, got nil")
+	}
+}
+
+func TestLoadPortOriginsAndAPIKey(t *testing.T) {
+	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("PORT", "18080")
+	t.Setenv("ALLOWED_ORIGINS", "https://loker.example.com/, https://admin.example.com, https://loker.example.com")
+	t.Setenv("CRAWL_TRIGGER_API_KEY", "  super-secret-key  ")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+
+	if cfg.HTTPAddr != ":18080" {
+		t.Errorf("HTTPAddr = %q, want :18080", cfg.HTTPAddr)
+	}
+	wantOrigins := []string{"https://loker.example.com", "https://admin.example.com"}
+	if !slices.Equal(cfg.AllowedOrigins, wantOrigins) {
+		t.Errorf("AllowedOrigins = %v, want %v", cfg.AllowedOrigins, wantOrigins)
+	}
+	if cfg.CrawlTriggerAPIKey != "super-secret-key" {
+		t.Errorf("CrawlTriggerAPIKey = %q, want super-secret-key", cfg.CrawlTriggerAPIKey)
 	}
 }

@@ -81,7 +81,15 @@ func run() error {
 		seedEmptyPortals(ctx, queries, riverMgr, logger)
 	}
 
-	apiSrv := api.NewServer(queries, pool, sidecarClient, riverMgr, logger)
+	apiSrv := api.NewServer(
+		queries,
+		pool,
+		sidecarClient,
+		riverMgr,
+		logger,
+		api.WithAllowedOrigins(cfg.AllowedOrigins),
+		api.WithCrawlTriggerAPIKey(cfg.CrawlTriggerAPIKey),
+	)
 	httpSrv := apiSrv.NewHTTPServer(cfg.HTTPAddr)
 
 	httpErrCh := make(chan error, 1)

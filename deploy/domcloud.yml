@@ -1,0 +1,25 @@
+# DOM Cloud one-time setup script for the Backend API instance (Kit plan or higher, x64 node).
+# Paste this into your backend website's Deploy tab in the DOM Cloud Portal.
+#
+# After applying:
+# 1. Disable outbound firewall in DOM Cloud Portal -> Check -> Check Firewall
+#    (required so crawlers can reach Dealls, Kalibrr, Glints, and JobStreet).
+# 2. In DOM Cloud Portal -> Check -> Check NGINX (or interactive NGINX config),
+#    verify traffic is forwarded to 127.0.0.1:18080 (matching BACKEND_HOST_PORT in ~/app/.env).
+#    If port 18080 is already used on your shared host, pick any free port in 10000-30000
+#    and update both NGINX Forward Port and ~/app/.env (BACKEND_HOST_PORT).
+# 3. Create ~/app/.env over SSH with strong secrets (see .env.example).
+
+source: clear
+
+features:
+  - docker
+
+nginx:
+  root: public_html
+  locations:
+    - match: /
+      proxy_pass: http://127.0.0.1:18080
+
+commands:
+  - mkdir -p ~/app/specs

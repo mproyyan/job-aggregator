@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/subtle"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,6 +41,30 @@ type SeedTrigger interface {
 	TriggerSeed(ctx context.Context, portal string) error
 }
 
+// ServerOption customizes optional Server behavior.
+type ServerOption func(*serverConfig)
+
+type serverConfig struct {
+	allowedOrigins     []string
+	crawlTriggerAPIKey string
+}
+
+// WithAllowedOrigins restricts CORS Allow-Origin headers to the specified origins.
+// When empty, wildcard "*" is allowed.
+func WithAllowedOrigins(origins []string) ServerOption {
+	return func(c *serverConfig) {
+		c.allowedOrigins = origins
+	}
+}
+
+// WithCrawlTriggerAPIKey protects POST /api/crawls/trigger with a shared API key
+// supplied via the X-API-Key header or Authorization: Bearer <key>.
+func WithCrawlTriggerAPIKey(apiKey string) ServerOption {
+	return func(c *serverConfig) {
+		c.crawlTriggerAPIKey = strings.TrimSpace(apiKey)
+	}
+}
+
 // Server bundles Echo and its dependencies.
 type Server struct {
 	Echo    *echo.Echo
@@ -56,9 +82,22 @@ func NewServer(
 	sidecarClient SidecarHealthChecker,
 	seeder SeedTrigger,
 	logger *slog.Logger,
+	opts ...ServerOption,
 ) *Server {
 	if logger == nil {
 		logger = slog.Default()
+	}
+
+	var sc serverConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&sc)
+		}
+	}
+
+	allowOrigins := sc.allowedOrigins
+	if len(allowOrigins) == 0 {
+		allowOrigins = []string{"*"}
 	}
 
 	e := echo.New()
@@ -67,7 +106,11 @@ func NewServer(
 
 	e.Use(middleware.Recover())
 	e.Use(middleware.RequestID())
-	e.Use(middleware.CORS())
+	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
+		AllowOrigins: allowOrigins,
+		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
+		AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, echo.HeaderAuthorization, "X-API-Key"},
+	}))
 	e.Use(slogRequestMiddleware(logger))
 
 	s := &Server{
@@ -84,9 +127,35 @@ func NewServer(
 	e.GET("/api/jobs", s.handleListJobs)
 	e.GET("/api/jobs/:id", s.handleGetJob)
 	e.GET("/api/health/crawlers", s.handleCrawlerHealth)
-	e.POST("/api/crawls/trigger", s.handleTriggerCrawl)
+	e.POST("/api/crawls/trigger", s.handleTriggerCrawl, requireAPIKeyMiddleware(sc.crawlTriggerAPIKey))
 
 	return s
+}
+
+func requireAPIKeyMiddleware(expectedKey string) echo.MiddlewareFunc {
+	if expectedKey == "" {
+		return func(next echo.HandlerFunc) echo.HandlerFunc {
+			return next
+		}
+	}
+
+	expectedBytes := []byte(expectedKey)
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			provided := strings.TrimSpace(c.Request().Header.Get("X-API-Key"))
+			if provided == "" {
+				auth := strings.TrimSpace(c.Request().Header.Get(echo.HeaderAuthorization))
+				if len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
+					provided = strings.TrimSpace(auth[7:])
+				}
+			}
+
+			if len(provided) == 0 || subtle.ConstantTimeCompare([]byte(provided), expectedBytes) != 1 {
+				return echo.NewHTTPError(http.StatusUnauthorized, "missing or invalid api key")
+			}
+			return next(c)
+		}
+	}
 }
 
 // NewHTTPServer wraps Echo in an http.Server with explicit read/write/idle timeouts.

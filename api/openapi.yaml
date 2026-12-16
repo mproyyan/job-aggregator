@@ -229,7 +229,13 @@ paths:
       description: |
         Enqueues River `seed_portal` jobs for one portal or all 4 portals. If the request
         body is omitted or `portal` is empty, defaults to `"all"`.
+
+        When `CRAWL_TRIGGER_API_KEY` is configured on the server, callers must supply
+        the shared key via `X-API-Key` or `Authorization: Bearer <key>`.
       operationId: triggerCrawl
+      security:
+        - ApiKeyAuth: []
+        - {}
       requestBody:
         required: false
         content:
@@ -251,6 +257,14 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
               example:
                 message: "invalid portal: expected dealls, kalibrr, glints, jobstreet, or all"
+        "401":
+          description: Missing or invalid API key (when CRAWL_TRIGGER_API_KEY is enabled)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                message: missing or invalid api key
         "500":
           description: Failed to enqueue crawl seed
           content:
@@ -280,6 +294,12 @@ paths:
                 type: string
 
 components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Shared API key configured via `CRAWL_TRIGGER_API_KEY`
   schemas:
     Portal:
       type: string
