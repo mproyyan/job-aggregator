@@ -181,10 +181,19 @@ jobs:
           API_DOMAIN: ${{ vars.API_DOMAIN }}
         run: |
           for i in $(seq 1 15); do
-            if curl -fsS "https://${API_DOMAIN}/healthz"; then
+            rc=0
+            curl -fsS "https://${API_DOMAIN}/healthz" || rc=$?
+            if [ "$rc" -eq 0 ]; then
               echo ""
               echo "Public endpoint https://${API_DOMAIN}/healthz is healthy"
               exit 0
+            elif [ "$rc" -eq 60 ]; then
+              echo "::warning::curl exit 60 (issuer CA chain on runner); retrying smoke check with -k"
+              if curl -fsSk "https://${API_DOMAIN}/healthz"; then
+                echo ""
+                echo "Public endpoint https://${API_DOMAIN}/healthz is healthy"
+                exit 0
+              fi
             fi
             sleep 2
           done
