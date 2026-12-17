@@ -23,6 +23,10 @@ var DefaultTechKeywords = []string{
 	"qa engineer",
 	"product manager",
 	"ui ux designer",
+	"forward deployed engineer",
+	"fde",
+	"product engineer",
+	"ios developer",
 }
 
 // Config holds runtime settings loaded from environment variables.
